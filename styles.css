@@ -154,6 +154,24 @@ button.danger { color: var(--danger); border-color: #efc0bb; }
 #inventory-lot-sort-controls > button {
   flex: 0 0 auto;
 }
+/* Expiry Alerts: independent responsive two-level sort controls. */
+#expiry-alert-sort-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+#expiry-alert-sort-controls > label {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+#expiry-alert-sort-controls > .expiry-alert-sort-key {
+  flex-basis: 210px;
+}
+#expiry-alert-sort-controls > button {
+  flex: 0 0 auto;
+}
 /* SKU consolidation: constrain tall rack lists and keep page navigation visible. */
 #dashboard-consolidation > .dashboard-consolidation-scroll {
   max-height: 400px;
