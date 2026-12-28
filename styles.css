@@ -121,6 +121,8 @@ button:disabled { opacity: .48; cursor: not-allowed; }
 .info-box, .warning-box { border-radius: 9px; padding: 11px 13px; margin-top: 14px; font-size: .86rem; line-height: 1.45; }
 .info-box { background: #eaf3f9; border: 1px solid #c7ddeb; color: #244d69; }
 .warning-box { background: var(--soft-warn); border: 1px solid #ebd27a; color: #76520a; }
+/* Picking FEFO and earlier shipment priority only. */
+#pick-fefo-note { background: #fce5e5; border-color: #d98e8e; color: #8b2525; }
 button.danger { color: var(--danger); border-color: #efc0bb; }
 .table-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .84rem; }
