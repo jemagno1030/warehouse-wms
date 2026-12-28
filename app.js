@@ -1057,6 +1057,8 @@ function setupStaticEvents() {
 
   $('sku-master-search').addEventListener('input', renderSkuMaster);
   $('sku-master-search').addEventListener('change', renderSkuMaster); // Scanner writes the barcode then dispatches change.
+  $('sku-master-filter').addEventListener('input', renderSkuMaster);
+  $('sku-master-filter').addEventListener('change', renderSkuMaster); // Filter 2 also accepts barcode scans.
   $('sku-master-barcode-less-toggle').addEventListener('click', toggleSkuMasterBarcodeLessFilter);
   $('sku-master-create-btn').addEventListener('click', openSkuMasterCreateDialog);
   $('sku-master-create-close').addEventListener('click', closeSkuMasterCreateDialog);
@@ -10049,6 +10051,8 @@ function reviewSkuHealthInMasterlist(skuId) {
   setTimeout(() => {
     const search = $('sku-master-search');
     search.value = skuHealthActual(row.case_barcode) || skuHealthActual(row.pack_barcode) || skuHealthActual(row.piece_barcode) || row.description || '';
+    // A direct SKU Health review sets a fresh search; a previous Filter 2 must not hide the target.
+    $('sku-master-filter').value = '';
     renderSkuMaster();
     search.focus();
   }, 50);
@@ -10805,14 +10809,17 @@ function renderSkuMaster() {
   if (!isSupervisor()) return;
   if ($('sku-master-create-btn')) $('sku-master-create-btn').classList.toggle('hidden', !isAdminOrOwner());
   const term = $('sku-master-search').value.trim().toLowerCase();
+  const filterTerm = $('sku-master-filter').value.trim().toLowerCase();
   const barcodeLessOnly = skuMasterBarcodeLessFilterActive();
   const rows = state.data.skuMaster.filter((r) => {
-    const matchesSearch = [
+    // Both inputs use the exact original Search 1 field set. Filter 2 only narrows the result.
+    const searchText = [
       r.brand, r.description, r.variant, r.size,
       r.case_barcode, r.pack_barcode, r.piece_barcode, r.sku_type,
       r.created_by_username
-    ].join(' ').toLowerCase().includes(term);
-    return matchesSearch && (!barcodeLessOnly || isSkuMasterBarcodeLess(r));
+    ].join(' ').toLowerCase();
+    return searchText.includes(term) && searchText.includes(filterTerm)
+      && (!barcodeLessOnly || isSkuMasterBarcodeLess(r));
   });
 
   const actionHeader = isAdminOrOwner() ? '<th>Admin / Owner action</th>' : '';
