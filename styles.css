@@ -123,6 +123,17 @@ button:disabled { opacity: .48; cursor: not-allowed; }
 .warning-box { background: var(--soft-warn); border: 1px solid #ebd27a; color: #76520a; }
 /* Picking FEFO and earlier shipment priority only. */
 #pick-fefo-note { background: #fce5e5; border-color: #d98e8e; color: #8b2525; }
+
+/* High-visibility operational actions: only while the existing control is enabled. */
+button:is(#pick-add-btn, #rcv-add-line-btn, #rcv-save-receipt-btn, #tr-add-btn):enabled {
+  background-color: var(--accent);
+  color: #fff;
+  border-color: #176344;
+}
+button:is(#pick-add-btn, #rcv-add-line-btn, #rcv-save-receipt-btn, #tr-add-btn):enabled:hover {
+  background-color: #176344;
+  border-color: #12583b;
+}
 button.danger { color: var(--danger); border-color: #efc0bb; }
 .table-wrap { overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .84rem; }
