@@ -1023,6 +1023,10 @@ function setupStaticEvents() {
   $('inventory-summary-export-btn').addEventListener('click', exportFilteredInventorySkuSummaryCsv);
   $('inventory-lots-print-btn').addEventListener('click', printInventoryDetailedLots);
   $('inventory-lots-export-btn').addEventListener('click', exportFilteredInventoryDetailedLotsCsv);
+  ['inventory-lot-sort-primary', 'inventory-lot-sort-primary-direction', 'inventory-lot-sort-secondary', 'inventory-lot-sort-secondary-direction']
+    .forEach((id) => $(id).addEventListener('change', handleInventoryLotSortChange));
+  $('inventory-lot-sort-reset').addEventListener('click', resetInventoryLotSort);
+  syncInventoryLotSortControls();
 
   ['physical-count-sku','physical-count-container','physical-count-racks']
     .forEach((id) => {
@@ -7987,6 +7991,98 @@ function filteredInventoryRows() {
     : primaryRows;
 }
 
+// Standard Detailed Lots only. Sort a copy of the filtered snapshot; never
+// mutate shared inventory or disturb the grouped Detailed Shipper View.
+const INVENTORY_LOT_SORT_FIELDS = ['expiry_date', 'container_no', 'sku_name', 'uom'];
+const INVENTORY_LOT_SORT_LABELS = { expiry_date: 'Expiry date', container_no: 'Container number', sku_name: 'SKU name', uom: 'UOM' };
+const INVENTORY_LOT_UOM_ORDER = ['CASE', 'PACK', 'PIECE'];
+const INVENTORY_LOT_SORT_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+function inventoryLotSortCriteria() {
+  const primary = $('inventory-lot-sort-primary')?.value;
+  const secondary = $('inventory-lot-sort-secondary')?.value;
+  const direction = (id) => $(id)?.value === 'desc' ? 'desc' : 'asc';
+  if (!INVENTORY_LOT_SORT_FIELDS.includes(primary)) return [];
+  const criteria = [{ field: primary, direction: direction('inventory-lot-sort-primary-direction') }];
+  if (INVENTORY_LOT_SORT_FIELDS.includes(secondary) && secondary !== primary) {
+    criteria.push({ field: secondary, direction: direction('inventory-lot-sort-secondary-direction') });
+  }
+  return criteria;
+}
+
+function inventoryLotSortValue(row, field) {
+  const value = String(row[field] ?? '').trim();
+  if (field === 'expiry_date') {
+    const date = value.slice(0, 10);
+    return isNoExpiryDate(row.expiry_date) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))
+      ? null : date;
+  }
+  if (field === 'uom') {
+    const index = INVENTORY_LOT_UOM_ORDER.indexOf(value.toUpperCase());
+    return index < 0 ? null : index;
+  }
+  if (field === 'container_no' && (!value || /^(?:-|—|n\/?a)$/i.test(value))) return null;
+  return value || null;
+}
+
+function sortInventoryDetailedRows(rows, criteria = inventoryLotSortCriteria()) {
+  // Sort keys in order; complete ties keep the original snapshot order.
+  // Missing values (including N/A expiry) stay last in either direction.
+  if (!criteria.length) return [...rows];
+  const keyedRows = rows.map((row, index) => ({
+    row, index, values: criteria.map(({ field }) => inventoryLotSortValue(row, field))
+  }));
+  return keyedRows.sort((a, b) => {
+    for (let key = 0; key < criteria.length; key++) {
+      const { direction } = criteria[key];
+      const left = a.values[key];
+      const right = b.values[key];
+      if (left === null || right === null) {
+        if (left !== right) return left === null ? 1 : -1;
+        continue;
+      }
+      const comparison = typeof left === 'number'
+        ? left - right
+        : INVENTORY_LOT_SORT_COLLATOR.compare(left, right);
+      if (comparison) return direction === 'desc' ? -comparison : comparison;
+    }
+    return a.index - b.index;
+  }).map(({ row }) => row);
+}
+
+function inventoryLotSortReportText() {
+  return inventoryLotSortCriteria().map(({ field, direction }) =>
+    `${INVENTORY_LOT_SORT_LABELS[field]} (${direction === 'desc' ? 'descending' : 'ascending'})`
+  ).join(' · Then by: ') || 'Current inventory order';
+}
+
+function syncInventoryLotSortControls() {
+  const primary = $('inventory-lot-sort-primary');
+  const primaryDirection = $('inventory-lot-sort-primary-direction');
+  const secondary = $('inventory-lot-sort-secondary');
+  const secondaryDirection = $('inventory-lot-sort-secondary-direction');
+  if (!primary || !primaryDirection || !secondary || !secondaryDirection) return;
+  const active = INVENTORY_LOT_SORT_FIELDS.includes(primary.value);
+  primaryDirection.disabled = !active;
+  secondary.disabled = !active;
+  if (!active || secondary.value === primary.value) secondary.value = '';
+  for (const option of secondary.options) option.disabled = active && option.value === primary.value;
+  secondaryDirection.disabled = !active || !INVENTORY_LOT_SORT_FIELDS.includes(secondary.value);
+}
+
+function handleInventoryLotSortChange() {
+  syncInventoryLotSortControls();
+  renderInventory();
+}
+
+function resetInventoryLotSort() {
+  $('inventory-lot-sort-primary').value = '';
+  $('inventory-lot-sort-primary-direction').value = 'asc';
+  $('inventory-lot-sort-secondary').value = '';
+  $('inventory-lot-sort-secondary-direction').value = 'asc';
+  handleInventoryLotSortChange();
+}
+
 function buildInventorySummaryRows(rows) {
   const grouped = new Map();
 
@@ -8095,7 +8191,7 @@ function exportFilteredInventorySkuSummaryCsv() {
 }
 
 function exportFilteredInventoryDetailedLotsCsv() {
-  const rows = filteredInventoryRows();
+  const rows = sortInventoryDetailedRows(filteredInventoryRows());
   const date = new Date().toISOString().slice(0, 10);
 
   downloadCsvRows(
@@ -8119,7 +8215,7 @@ function exportFilteredInventoryDetailedLotsCsv() {
 function printInventorySection(kind) {
   const filteredRows = filteredInventoryRows();
   const isSummary = kind === 'summary';
-  const rows = isSummary ? buildInventorySummaryRows(filteredRows) : filteredRows;
+  const rows = isSummary ? buildInventorySummaryRows(filteredRows) : sortInventoryDetailedRows(filteredRows);
 
   if (!rows.length) {
     return toast('There is no filtered Inventory data to print.', 'error');
@@ -8184,6 +8280,7 @@ function printInventorySection(kind) {
         <div><strong>Generated:</strong> ${escapeHtml(generatedAt)}</div>
         <div><strong>Report lines:</strong> ${rows.length.toLocaleString()}</div>
         <div><strong>Filters:</strong> ${escapeHtml(inventoryFilterReportText())}</div>
+        ${!isSummary ? `<div><strong>Sort:</strong> ${escapeHtml(inventoryLotSortReportText())}</div>` : ''}
         <div><strong>Source:</strong> Current positive Inventory</div>
       </div>
     </div>
@@ -8745,6 +8842,7 @@ function openInventoryDetailedShipperView() {
   ensureInventoryDetailedShipperViewUi();
   renderInventoryDetailedShipperView();
   $('inventory-table')?.classList.add('hidden');
+  $('inventory-lot-sort-controls')?.classList.add('hidden');
   $('inventory-detailed-shipper-panel')?.classList.remove('hidden');
   $('inventory-detailed-shipper-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -8752,6 +8850,7 @@ function openInventoryDetailedShipperView() {
 function closeInventoryDetailedShipperView() {
   $('inventory-detailed-shipper-panel')?.classList.add('hidden');
   $('inventory-table')?.classList.remove('hidden');
+  $('inventory-lot-sort-controls')?.classList.remove('hidden');
   $('inventory-table')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -8819,9 +8918,10 @@ function renderInventory() {
   ensureInventoryDetailedShipperViewUi();
   const rows = filteredInventoryRows();
   const summaryRows = buildInventorySummaryRows(rows);
+  const detailRows = sortInventoryDetailedRows(rows);
   $('inventory-summary-table').innerHTML = summaryRows.length ? `<table><thead><tr><th>SKU</th><th>Balances</th><th>Containers</th><th>Locations</th><th>Held lots</th><th>Earliest expiry</th></tr></thead><tbody>${summaryRows.map((r) => `<tr><td class="wrap">${escapeHtml(r.sku_name)}</td><td>${formatBalances(r.balances)}</td><td>${r.containers.size}</td><td>${r.locations.size}</td><td>${r.heldLots ? `<span class="pill expired">${r.heldLots} ON HOLD</span>` : '—'}</td><td>${fmtDate(r.earliest)}</td></tr>`).join('')}</tbody></table>` : emptyState('No matching SKU summary.');
   const actionHeader = isSupervisor() ? '<th>Actions</th>' : '';
-  $('inventory-table').innerHTML = rows.length ? `<table><thead><tr><th>Location</th><th>SKU</th><th>Shipper box</th><th>Container</th><th>Expiry</th><th>Status</th><th>Quantity</th><th>Put-away remarks</th><th>Stock transfer remarks</th><th>Bin Tag</th>${actionHeader}</tr></thead><tbody>${rows.map((r) => {
+  $('inventory-table').innerHTML = detailRows.length ? `<table><thead><tr><th>Location</th><th>SKU</th><th>Shipper box</th><th>Container</th><th>Expiry</th><th>Status</th><th>Quantity</th><th>Put-away remarks</th><th>Stock transfer remarks</th><th>Bin Tag</th>${actionHeader}</tr></thead><tbody>${detailRows.map((r) => {
     const expiry = isNoExpiryDate(r.expiry_date) ? '<span class="pill">N/A</span>' : expiryPill(r.expiry_status);
     const hold = inventoryHoldStatus(r);
     const locationDisplay = r.is_pending
