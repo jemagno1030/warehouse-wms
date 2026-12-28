@@ -12934,11 +12934,23 @@ async function openSupervisorEdit(transactionId) {
       <label>SKU barcode<input data-edit-field="barcode" value="${escapeHtml(r.barcode_scanned || r.piece_barcode || '')}" required /></label>
       <label>Location code<input data-edit-field="location" value="${escapeHtml(r.location_code)}" required /></label>
       <label>Container number<input data-edit-field="container" value="${escapeHtml(r.container_no)}" required /></label>
-      <label>Expiry date<input data-edit-field="expiry" type="date" value="${escapeHtml(r.expiry_date)}" required /></label>
+      <div>
+        <label>Expiry date<input data-edit-field="expiry" type="date" value="${isNoExpiryDate(r.expiry_date) ? '' : escapeHtml(r.expiry_date)}" ${isNoExpiryDate(r.expiry_date) ? 'disabled' : 'required'} /></label>
+        <label class="small-note" style="display:flex;align-items:center;gap:7px;margin-top:7px"><input data-edit-field="no-expiry" type="checkbox" style="width:auto" ${isNoExpiryDate(r.expiry_date) ? 'checked' : ''} /> No expiry (N/A)</label>
+      </div>
       <label>Stock unit<select data-edit-field="uom" required><option value="PIECE" ${r.uom === 'PIECE' ? 'selected' : ''}>PIECE</option><option value="PACK" ${r.uom === 'PACK' ? 'selected' : ''}>PACK</option><option value="CASE" ${r.uom === 'CASE' ? 'selected' : ''}>CASE</option></select></label>
       <label>Absolute quantity<input data-edit-field="qty" type="number" min="0.001" step="0.001" value="${Math.abs(Number(r.signed_qty))}" required /></label>
     </div>
   </section>`).join('');
+  qsa('[data-edit-card]', $('edit-lines')).forEach((card) => {
+    const expiry = card.querySelector('[data-edit-field="expiry"]');
+    const noExpiry = card.querySelector('[data-edit-field="no-expiry"]');
+    noExpiry.addEventListener('change', () => {
+      expiry.disabled = noExpiry.checked;
+      expiry.required = !noExpiry.checked;
+      if (noExpiry.checked) expiry.value = '';
+    });
+  });
   $('edit-reason').value = '';
   $('edit-dialog').showModal();
 }
@@ -12952,10 +12964,13 @@ async function submitSupervisorEdit(event) {
     new_barcode: card.querySelector('[data-edit-field="barcode"]').value.trim(),
     new_location_code: normalizeLocation(card.querySelector('[data-edit-field="location"]').value),
     new_container_no: card.querySelector('[data-edit-field="container"]').value.trim(),
-    new_expiry_date: card.querySelector('[data-edit-field="expiry"]').value,
+    new_expiry_date: card.querySelector('[data-edit-field="no-expiry"]').checked ? null : card.querySelector('[data-edit-field="expiry"]').value,
     new_uom: card.querySelector('[data-edit-field="uom"]').value,
     new_abs_qty: Number(card.querySelector('[data-edit-field="qty"]').value)
   }));
+  if (lineCorrections.some((line) => line.new_expiry_date === '')) {
+    return toast('Enter an expiry date or select No expiry (N/A) for every correction line.', 'error');
+  }
   setBusy(button, true, 'Saving…');
   const { data, error } = await supabase.rpc('supervisor_edit_transaction', {
     p_transaction_id: $('edit-transaction-id').value,
