@@ -1112,6 +1112,10 @@ function setupStaticEvents() {
   $('users-status').addEventListener('change', renderUsers);
   $('rack-map-row').addEventListener('change', renderRackMap);
   $('rack-map-search').addEventListener('input', renderRackMap);
+  ['expiry-alert-sort-primary', 'expiry-alert-sort-primary-direction', 'expiry-alert-sort-secondary', 'expiry-alert-sort-secondary-direction']
+    .forEach((id) => $(id).addEventListener('change', handleExpiryAlertSortChange));
+  $('expiry-alert-sort-reset').addEventListener('click', resetExpiryAlertSort);
+  syncExpiryAlertSortControls();
 
   $('location-form').addEventListener('submit', addLocation);
   $('location-search').addEventListener('input', renderLocationsTable);
@@ -11324,8 +11328,55 @@ async function loadExpiry(force = false) {
   renderExpiry();
 }
 
+// Expiry Alerts has its own controls. Reuse the inventory-lot comparator on a
+// copy of the already-loaded alert rows; never change the alert query or cache.
+const EXPIRY_ALERT_SORT_FIELDS = ['sku_name', 'container_no'];
+
+function expiryAlertSortCriteria() {
+  const primary = $('expiry-alert-sort-primary')?.value;
+  const secondary = $('expiry-alert-sort-secondary')?.value;
+  const direction = (id) => $(id)?.value === 'desc' ? 'desc' : 'asc';
+  if (!EXPIRY_ALERT_SORT_FIELDS.includes(primary)) return [];
+  const criteria = [{ field: primary, direction: direction('expiry-alert-sort-primary-direction') }];
+  if (EXPIRY_ALERT_SORT_FIELDS.includes(secondary) && secondary !== primary) {
+    criteria.push({ field: secondary, direction: direction('expiry-alert-sort-secondary-direction') });
+  }
+  return criteria;
+}
+
+function sortedExpiryAlertRows() {
+  return sortInventoryDetailedRows(state.data.expiry, expiryAlertSortCriteria());
+}
+
+function syncExpiryAlertSortControls() {
+  const primary = $('expiry-alert-sort-primary');
+  const primaryDirection = $('expiry-alert-sort-primary-direction');
+  const secondary = $('expiry-alert-sort-secondary');
+  const secondaryDirection = $('expiry-alert-sort-secondary-direction');
+  if (!primary || !primaryDirection || !secondary || !secondaryDirection) return;
+  const active = EXPIRY_ALERT_SORT_FIELDS.includes(primary.value);
+  primaryDirection.disabled = !active;
+  secondary.disabled = !active;
+  if (!active || secondary.value === primary.value) secondary.value = '';
+  for (const option of secondary.options) option.disabled = active && option.value === primary.value;
+  secondaryDirection.disabled = !active || !EXPIRY_ALERT_SORT_FIELDS.includes(secondary.value);
+}
+
+function handleExpiryAlertSortChange() {
+  syncExpiryAlertSortControls();
+  renderExpiry();
+}
+
+function resetExpiryAlertSort() {
+  $('expiry-alert-sort-primary').value = '';
+  $('expiry-alert-sort-primary-direction').value = 'asc';
+  $('expiry-alert-sort-secondary').value = '';
+  $('expiry-alert-sort-secondary-direction').value = 'asc';
+  handleExpiryAlertSortChange();
+}
+
 function renderExpiry() {
-  const rows = state.data.expiry;
+  const rows = sortedExpiryAlertRows();
   $('expiry-table').innerHTML = rows.length ? `<table><thead><tr><th>Status</th><th>Days</th><th>SKU</th><th>Container</th><th>Location</th><th>Expiry</th><th>Quantity</th></tr></thead><tbody>${rows.map((r) => `<tr>
     <td>${expiryPill(r.expiry_status)}</td><td>${r.days_to_expiry}</td><td class="wrap">${escapeHtml(r.sku_name)}</td><td>${escapeHtml(r.container_no)}</td><td>${escapeHtml(r.location_code)}</td><td>${fmtDate(r.expiry_date)}</td><td>${fmtQtyUom(r.qty, r.uom)}</td>
   </tr>`).join('')}</tbody></table>` : emptyState('No expired or near-expiry stock.');
@@ -13686,7 +13737,7 @@ async function exportDataset(name, button = null) {
   if (name === 'skumaster') rows = state.data.skuMaster;
   if (name === 'skuhealth') rows = state.data.skuHealth;
   if (name === 'containers') rows = state.data.containers;
-  if (name === 'expiry') rows = state.data.expiry;
+  if (name === 'expiry') rows = sortedExpiryAlertRows();
   if (name === 'nonfefo') rows = state.data.nonFefo;
   if (name === 'audit') {
     setBusy(button, true, 'Preparing CSV…');
