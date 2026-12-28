@@ -8,7 +8,7 @@
   <title>Warehouse Control System v1</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="styles.css?v=20261228-hide-inventory-breakdown-v1" />
+  <link rel="stylesheet" href="styles.css?v=20261228-live-dashboard-consolidation-pagination-v3" />
   <style>
     .dot.low-volume { background: #0b84a5; }
     .rack-cell.low-volume { border-left-color: #0b84a5; background: #eef9fc; }
@@ -706,7 +706,7 @@
           <div id="dashboard-pending-pick-returns" class="table-wrap"></div>
         </article>
         <article class="card" style="margin-top:18px">
-          <div class="card-head"><div><h3>SKU consolidation opportunities</h3><p>Same Brand + Description + Variant + Size + Container + Expiry currently spread across two or more physical racks</p></div><span id="dashboard-consolidation-count" class="pill">0 opportunities</span></div>
+          <div class="card-head"><div><h3>SKU consolidation opportunities</h3><p>Same Brand + Description + Variant + Size + Container + Expiry and stock unit. Only individual lots below 20 cases, packs, or pieces qualify, across at least two different physical racks.</p></div><span id="dashboard-consolidation-count" class="pill">0 opportunities</span></div>
           <div id="dashboard-consolidation" class="table-wrap"></div>
         </article>
       </section>
@@ -1929,7 +1929,7 @@
   </script>
 
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261002-picked-so-adjusted-report-v1"></script>
+  <script type="module" src="app.js?v=20261228-live-dashboard-consolidation-pagination-v3"></script>
   <script type="module" src="receiving-v1.js?v=20260929-live-receiving-putaway-controls-v1"></script>
 </body>
 </html>
