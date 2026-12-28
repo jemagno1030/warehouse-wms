@@ -192,6 +192,21 @@ button[data-inventory-breakdown] { display: none !important; }
 .link-btn.uom-setup-configured:hover,
 .link-btn.uom-setup-configured:focus { color: #0f5132; text-decoration: underline; }
 .filters { display: flex; gap: 10px; margin-bottom: 14px; }
+/* SKU Masterlist: Search 1, Filter 2 and the existing barcode-less toggle. */
+#screen-skumaster .sku-master-filters {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+#screen-skumaster .sku-master-filters > label {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+#screen-skumaster .sku-master-filters .scan-field {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#screen-skumaster .sku-master-filters > #sku-master-barcode-less-toggle {
+  flex: 0 0 auto;
+}
 .filters.grid { display: grid; grid-template-columns: 1fr 220px; }
 .pill { display: inline-flex; border-radius: 999px; padding: 4px 8px; font-size: .72rem; font-weight: 750; background: #edf1f4; }
 .pill.expired { color: #922b21; background: #fde9e7; }
