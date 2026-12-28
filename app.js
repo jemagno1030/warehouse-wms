@@ -1112,6 +1112,8 @@ function setupStaticEvents() {
   $('users-status').addEventListener('change', renderUsers);
   $('rack-map-row').addEventListener('change', renderRackMap);
   $('rack-map-search').addEventListener('input', renderRackMap);
+  $('expiry-alert-search').addEventListener('input', renderExpiry);
+  $('expiry-alert-search').addEventListener('change', renderExpiry);
   ['expiry-alert-sort-primary', 'expiry-alert-sort-primary-direction', 'expiry-alert-sort-secondary', 'expiry-alert-sort-secondary-direction']
     .forEach((id) => $(id).addEventListener('change', handleExpiryAlertSortChange));
   $('expiry-alert-sort-reset').addEventListener('click', resetExpiryAlertSort);
@@ -11336,16 +11338,26 @@ function expiryAlertSortCriteria() {
   const primary = $('expiry-alert-sort-primary')?.value;
   const secondary = $('expiry-alert-sort-secondary')?.value;
   const direction = (id) => $(id)?.value === 'desc' ? 'desc' : 'asc';
-  if (!EXPIRY_ALERT_SORT_FIELDS.includes(primary)) return [];
+  if (!EXPIRY_ALERT_SORT_FIELDS.includes(primary)) return [{ field: 'expiry_date', direction: 'asc' }];
   const criteria = [{ field: primary, direction: direction('expiry-alert-sort-primary-direction') }];
   if (EXPIRY_ALERT_SORT_FIELDS.includes(secondary) && secondary !== primary) {
     criteria.push({ field: secondary, direction: direction('expiry-alert-sort-secondary-direction') });
   }
+  // Keep FEFO date priority within ties, regardless of the selected sort directions.
+  criteria.push({ field: 'expiry_date', direction: 'asc' });
   return criteria;
 }
 
+function expiryAlertSearchTerm() {
+  return String($('expiry-alert-search')?.value || '').trim().toLowerCase();
+}
+
 function sortedExpiryAlertRows() {
-  return sortInventoryDetailedRows(state.data.expiry, expiryAlertSortCriteria());
+  const term = expiryAlertSearchTerm();
+  const rows = term ? state.data.expiry.filter((row) =>
+    [row.sku_name, row.container_no].some((value) => String(value ?? '').toLowerCase().includes(term))
+  ) : state.data.expiry;
+  return sortInventoryDetailedRows(rows, expiryAlertSortCriteria());
 }
 
 function syncExpiryAlertSortControls() {
@@ -11379,7 +11391,8 @@ function renderExpiry() {
   const rows = sortedExpiryAlertRows();
   $('expiry-table').innerHTML = rows.length ? `<table><thead><tr><th>Status</th><th>Days</th><th>SKU</th><th>Container</th><th>Location</th><th>Expiry</th><th>Quantity</th></tr></thead><tbody>${rows.map((r) => `<tr>
     <td>${expiryPill(r.expiry_status)}</td><td>${r.days_to_expiry}</td><td class="wrap">${escapeHtml(r.sku_name)}</td><td>${escapeHtml(r.container_no)}</td><td>${escapeHtml(r.location_code)}</td><td>${fmtDate(r.expiry_date)}</td><td>${fmtQtyUom(r.qty, r.uom)}</td>
-  </tr>`).join('')}</tbody></table>` : emptyState('No expired or near-expiry stock.');
+  </tr>`).join('')}</tbody></table>` : emptyState(state.data.expiry.length && expiryAlertSearchTerm()
+    ? 'No expiry alerts match your search.' : 'No expired or near-expiry stock.');
 }
 
 async function loadNonFefoCompliance(force = false) {
