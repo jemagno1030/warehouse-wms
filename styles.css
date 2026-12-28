@@ -136,6 +136,32 @@ button:is(#pick-add-btn, #rcv-add-line-btn, #rcv-save-receipt-btn, #tr-add-btn):
 }
 button.danger { color: var(--danger); border-color: #efc0bb; }
 .table-wrap { overflow: auto; }
+/* SKU consolidation: constrain tall rack lists and keep page navigation visible. */
+#dashboard-consolidation > .dashboard-consolidation-scroll {
+  max-height: 400px;
+  overflow: auto;
+}
+#dashboard-consolidation > .dashboard-consolidation-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: .8rem;
+}
+#dashboard-consolidation .dashboard-consolidation-page-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Dashboard exception tables: keep both adjacent cards compact; all rendered rows remain scrollable. */
+#dashboard-operational-exceptions-v1 #dashboard-open-empty-sales-orders > .table-wrap,
+#dashboard-operational-exceptions-v1 #dashboard-container-priority-overrides > .table-wrap {
+  max-height: 280px;
+  overflow: auto;
+}
 table { width: 100%; border-collapse: collapse; font-size: .84rem; }
 th, td { padding: 10px 9px; border-bottom: 1px solid #e8edf0; text-align: left; vertical-align: top; white-space: nowrap; }
 th { color: #566573; font-size: .75rem; text-transform: uppercase; letter-spacing: .035em; background: #f8fafb; position: sticky; top: 0; }
