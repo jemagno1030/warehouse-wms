@@ -136,6 +136,24 @@ button:is(#pick-add-btn, #rcv-add-line-btn, #rcv-save-receipt-btn, #tr-add-btn):
 }
 button.danger { color: var(--danger); border-color: #efc0bb; }
 .table-wrap { overflow: auto; }
+/* Standard Inventory Detailed Lots: two independent sort keys, responsive controls. */
+#inventory-lot-sort-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+#inventory-lot-sort-controls > label {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+#inventory-lot-sort-controls > .inventory-lot-sort-key {
+  flex-basis: 210px;
+}
+#inventory-lot-sort-controls > button {
+  flex: 0 0 auto;
+}
 /* SKU consolidation: constrain tall rack lists and keep page navigation visible. */
 #dashboard-consolidation > .dashboard-consolidation-scroll {
   max-height: 400px;
