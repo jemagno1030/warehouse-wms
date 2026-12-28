@@ -1266,6 +1266,9 @@
       <section id="screen-expiry" class="screen">
         <article class="card">
           <div class="card-head"><div><h3>Expiry alerts</h3><p>Expired items and items expiring within six months</p></div><button class="secondary export-btn" data-export="expiry">Export CSV</button></div>
+          <div class="filters">
+            <input id="expiry-alert-search" type="search" aria-label="Search expiry alerts by SKU name or container number" placeholder="Search by SKU name or container number..." autocomplete="off" />
+          </div>
           <div id="expiry-alert-sort-controls" class="expiry-alert-sort-controls" role="group" aria-label="Expiry alerts sorting">
             <label class="expiry-alert-sort-key">Sort by
               <select id="expiry-alert-sort-primary">
@@ -1994,7 +1997,7 @@
   </script>
 
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261228-live-expiry-alert-sort-v1"></script>
+  <script type="module" src="app.js?v=20261228-live-expiry-alert-search-priority-v1"></script>
   <script type="module" src="receiving-v1.js?v=20260929-live-receiving-putaway-controls-v1"></script>
 </body>
 </html>
