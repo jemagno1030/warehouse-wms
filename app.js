@@ -1872,7 +1872,7 @@ function renderDashboardOpenEmptySalesOrders(rows) {
     return;
   }
 
-  container.innerHTML = `<div class="table-wrap"><table><thead><tr>
+  container.innerHTML = `<div class="table-wrap" tabindex="0" role="region" aria-label="Opened Sales Orders — no saved picks table"><table><thead><tr>
     <th>Sales Order</th><th>Opened by</th><th>Session</th><th>Opened</th><th>Age</th><th>Current rack lock</th>
   </tr></thead><tbody>${rows.map((r) => {
     const age = dashboardOpenSoAge(r.opened_at);
@@ -1906,7 +1906,7 @@ function renderDashboardContainerPriorityOverrides(rows) {
   }
 
   const visible = rows.slice(0, 20);
-  container.innerHTML = `<div class="table-wrap"><table><thead><tr>
+  container.innerHTML = `<div class="table-wrap" tabindex="0" role="region" aria-label="Container priority overrides table"><table><thead><tr>
     <th>Time</th><th>SO / Transaction</th><th>Picker</th><th>SKU / Qty</th><th>Selected</th><th>Earlier priority</th>
   </tr></thead><tbody>${visible.map((r) => `<tr>
     <td>${fmtDateTime(r.occurred_at)}</td>
@@ -2025,27 +2025,38 @@ function normalizedConsolidationText(value) {
   return String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+const DASHBOARD_CONSOLIDATION_THRESHOLD = 20;
+const DASHBOARD_CONSOLIDATION_PAGE_SIZE = 25;
+
 function renderDashboardConsolidation(inventory) {
   const container = $('dashboard-consolidation');
   if (!container) return;
 
   // Physical stock only. PENDING is not a rack and a Shipper HEADER is a virtual
   // 1-CASE representation of the sealed physical box, not an additional SKU lot.
+  // The threshold is applied to each individual lot before grouping by rack.
+  // Eligible lots can total 20 or more; at least two different racks are required.
   const physicalRows = (inventory || []).filter((r) =>
     !r.is_pending &&
+    Number.isFinite(Number(r.qty || 0)) &&
     Number(r.qty || 0) > 0 &&
+    Number(r.qty || 0) < DASHBOARD_CONSOLIDATION_THRESHOLD &&
+    ['CASE', 'PACK', 'PIECE'].includes(String(r.uom || '').toUpperCase()) &&
     String(r.shipper_lot_role || '').toUpperCase() !== 'HEADER'
   );
 
   const groups = new Map();
   physicalRows.forEach((r) => {
+    // Evaluate each native stock unit separately; never add unlike units together.
+    const uom = String(r.uom || '').toUpperCase();
     const key = [
       normalizedConsolidationText(r.brand),
       normalizedConsolidationText(r.description),
       normalizedConsolidationText(r.variant),
       normalizedConsolidationText(r.size),
       normalizedConsolidationText(r.container_no),
-      String(r.expiry_date || '')
+      String(r.expiry_date || ''),
+      uom
     ].join('|');
 
     if (!groups.has(key)) {
@@ -2053,26 +2064,24 @@ function renderDashboardConsolidation(inventory) {
         sku_name: [r.brand, r.description, r.variant, r.size].filter(Boolean).join(' '),
         container_no: r.container_no,
         expiry_date: r.expiry_date,
+        uom,
         balances: { PIECE: 0, PACK: 0, CASE: 0 },
         locations: new Map()
       });
     }
 
     const group = groups.get(key);
-    const uom = String(r.uom || '').toUpperCase();
     group.balances[uom] = (group.balances[uom] || 0) + Number(r.qty || 0);
 
     if (!group.locations.has(r.location_code)) {
       group.locations.set(r.location_code, {
         code: r.location_code,
         sort_order: Number(r.location_sort_order ?? Number.MAX_SAFE_INTEGER),
-        balances: { PIECE: 0, PACK: 0, CASE: 0 },
-        shipper_boxes: new Set()
+        entries: []
       });
     }
     const loc = group.locations.get(r.location_code);
-    loc.balances[uom] = (loc.balances[uom] || 0) + Number(r.qty || 0);
-    if (r.shipper_box_no) loc.shipper_boxes.add(r.shipper_box_no);
+    loc.entries.push({ qty: Number(r.qty || 0), shipper_box_no: r.shipper_box_no });
   });
 
   const opportunities = [...groups.values()]
@@ -2082,29 +2091,63 @@ function renderDashboardConsolidation(inventory) {
   $('dashboard-consolidation-count').textContent = `${opportunities.length} opportunit${opportunities.length === 1 ? 'y' : 'ies'}`;
 
   if (!opportunities.length) {
-    container.innerHTML = emptyState('No current stock with the same SKU details, container, and expiry is spread across multiple physical rack locations.');
+    container.innerHTML = emptyState('No matching SKU/container/expiry lots with individual quantities below 20 are currently spread across two or more physical racks.');
     return;
   }
 
-  container.innerHTML = `<div class="table-wrap"><table><thead><tr>
-    <th>SKU</th><th>Container</th><th>Expiry</th><th>Total stock</th><th>Rack locations to consolidate</th><th>Rack count</th>
-  </tr></thead><tbody>${opportunities.map((g) => {
-    const locations = [...g.locations.values()]
-      .sort((a, b) => a.sort_order - b.sort_order || String(a.code).localeCompare(String(b.code), undefined, { numeric: true }))
-      .map((loc) => {
-        const boxes = [...loc.shipper_boxes].sort();
-        const shipperText = boxes.length ? ` · ${boxes.map((box) => escapeHtml(box)).join(', ')}` : '';
-        return `<strong>${escapeHtml(loc.code)}</strong> — ${formatBalances(loc.balances)}${shipperText}`;
-      }).join('<br>');
-    return `<tr>
-      <td class="wrap"><strong>${escapeHtml(g.sku_name)}</strong></td>
-      <td>${escapeHtml(g.container_no)}</td>
-      <td>${fmtDate(g.expiry_date)}</td>
-      <td>${formatBalances(g.balances)}</td>
-      <td class="wrap">${locations}</td>
-      <td><strong>${g.locations.size}</strong></td>
-    </tr>`;
-  }).join('')}</tbody></table></div>`;
+  // Page over the complete, sorted result set without querying or changing inventory.
+  const pageSize = DASHBOARD_CONSOLIDATION_PAGE_SIZE;
+  let page = 1;
+  const totalPages = Math.ceil(opportunities.length / pageSize);
+  container.innerHTML = `<div class="table-wrap dashboard-consolidation-scroll" tabindex="0" role="region" aria-label="SKU consolidation opportunities table"><table><thead><tr>
+    <th>SKU</th><th>Container</th><th>Expiry</th><th>Eligible stock</th><th>Rack locations to consolidate</th><th>Rack count</th>
+  </tr></thead><tbody></tbody></table></div>
+  <div class="dashboard-consolidation-pagination">
+    <span class="dashboard-consolidation-page-status" aria-live="polite"></span>
+    <div class="dashboard-consolidation-page-buttons">
+      <button class="ghost compact" type="button" data-consolidation-prev>Previous</button>
+      <button class="ghost compact" type="button" data-consolidation-next>Next</button>
+    </div>
+  </div>`;
+
+  const scroll = container.querySelector('.dashboard-consolidation-scroll');
+  const tbody = scroll.querySelector('tbody');
+  const status = container.querySelector('.dashboard-consolidation-page-status');
+  const previous = container.querySelector('[data-consolidation-prev]');
+  const next = container.querySelector('[data-consolidation-next]');
+
+  function renderPage() {
+    const start = (page - 1) * pageSize;
+    const end = Math.min(start + pageSize, opportunities.length);
+    tbody.innerHTML = opportunities.slice(start, end).map((g) => {
+      const locations = [...g.locations.values()]
+        .sort((a, b) => a.sort_order - b.sort_order || String(a.code).localeCompare(String(b.code), undefined, { numeric: true }))
+        .flatMap((loc) => loc.entries.map((entry) => {
+          const shipperText = entry.shipper_box_no ? ` · ${escapeHtml(entry.shipper_box_no)}` : '';
+          return `<strong>${escapeHtml(loc.code)}</strong> — ${fmtQtyUom(entry.qty, g.uom)}${shipperText}`;
+        })).join('<br>');
+      return `<tr>
+        <td class="wrap"><strong>${escapeHtml(g.sku_name)}</strong></td>
+        <td>${escapeHtml(g.container_no)}</td>
+        <td>${fmtDate(g.expiry_date)}</td>
+        <td>${formatBalances(g.balances)}</td>
+        <td class="wrap">${locations}</td>
+        <td><strong>${g.locations.size}</strong></td>
+      </tr>`;
+    }).join('');
+    status.textContent = `Showing ${start + 1}–${end} of ${opportunities.length} · Page ${page} of ${totalPages}`;
+    previous.disabled = page <= 1;
+    next.disabled = page >= totalPages;
+    scroll.scrollTop = 0;
+  }
+
+  previous.addEventListener('click', () => {
+    if (page > 1) { page--; renderPage(); }
+  });
+  next.addEventListener('click', () => {
+    if (page < totalPages) { page++; renderPage(); }
+  });
+  renderPage();
 }
 
 function miniTable(rows, columns) {
