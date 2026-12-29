@@ -1118,6 +1118,7 @@ function setupStaticEvents() {
   ['expiry-alert-sort-primary', 'expiry-alert-sort-primary-direction', 'expiry-alert-sort-secondary', 'expiry-alert-sort-secondary-direction']
     .forEach((id) => $(id).addEventListener('change', handleExpiryAlertSortChange));
   $('expiry-alert-sort-reset').addEventListener('click', resetExpiryAlertSort);
+  $('expiry-alert-print-btn').addEventListener('click', printExpiryAlerts);
   syncExpiryAlertSortControls();
 
   $('location-form').addEventListener('submit', addLocation);
@@ -11493,6 +11494,85 @@ function renderExpiry() {
     <td>${expiryPill(r.expiry_status)}</td><td>${r.days_to_expiry}</td><td class="wrap">${escapeHtml(r.sku_name)}</td><td>${escapeHtml(r.container_no)}</td><td>${escapeHtml(r.location_code)}</td><td>${fmtDate(r.expiry_date)}</td><td>${fmtQtyUom(r.qty, r.uom)}</td>
   </tr>`).join('')}</tbody></table>` : emptyState(state.data.expiry.length && expiryAlertSearchTerm()
     ? 'No expiry alerts match your search.' : 'No expired or near-expiry stock.');
+}
+
+function printExpiryAlerts() {
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    return toast('Print report could not open. Allow pop-ups for this WMS site and try again.', 'error');
+  }
+
+  try {
+    // Use the existing search/sort renderer, so the report contains the exact
+    // loaded alert rows shown in the module, including FEFO date tie-breaking.
+    // No new database requests, changes to cached data, or report row limits.
+    renderExpiry();
+    const table = $('expiry-table');
+    const rowCount = table.querySelectorAll('tbody tr').length;
+    const search = String($('expiry-alert-search')?.value || '').trim();
+    const sortText = expiryAlertSortCriteria().map(({ field, direction }) =>
+      field === 'expiry_date' ? 'Expiry date (oldest first)'
+        : `${INVENTORY_LOT_SORT_LABELS[field]} (${direction === 'desc' ? 'descending' : 'ascending'})`
+    ).join(' · Then by: ');
+
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Expiry Alerts Report</title>
+<style>
+  @page { size: Letter landscape; margin: 9mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.25; }
+  h1 { margin: 0 0 2mm; font-size: 15pt; }
+  h2 { margin: 0 0 2mm; font-size: 11pt; }
+  .meta { display: flex; justify-content: space-between; gap: 4mm; margin-bottom: 3mm; }
+  .report-filters { display: grid; gap: 1mm; margin-bottom: 3mm; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th, td { border: 1px solid #777; padding: 1.5mm 1.4mm; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+  th { background: #eee; text-align: left; font-size: 9pt; }
+  th:nth-child(1) { width: 13%; }
+  th:nth-child(2) { width: 7%; }
+  th:nth-child(3) { width: 35%; }
+  th:nth-child(4) { width: 13%; }
+  th:nth-child(5) { width: 9%; }
+  th:nth-child(6) { width: 12%; }
+  th:nth-child(7) { width: 11%; }
+  td:nth-child(2), td:nth-child(7) { text-align: right; }
+  .pill { display: inline-block; border-radius: 3px; padding: 1mm 1.5mm; font-weight: bold; background: #edf1f4; }
+  .pill.expired { color: #922b21; background: #fde9e7; }
+  .pill.near { color: #76520a; background: #fff4c6; }
+  .empty-state { padding: 4mm; border: 1px solid #999; }
+  .footer-note { font-size: 8pt; margin-top: 3mm; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+  <h1>IFTC Warehouse Locator System (JPM)</h1>
+  <h2>Expiry Alerts Report</h2>
+  <div class="meta"><span>Generated: ${escapeHtml(new Date().toLocaleString())}</span><span>Alert rows: ${rowCount.toLocaleString()}</span></div>
+  <div class="report-filters">
+    <span><strong>Search (SKU / container):</strong> ${escapeHtml(search || 'All loaded expiry alerts')}</span>
+    <span><strong>Sort:</strong> ${escapeHtml(sortText)}</span>
+  </div>
+  ${table.innerHTML}
+  <p class="footer-note">Read-only report of the currently loaded expired and near-expiry stock (within six months). Rows follow the current search and sort settings.</p>
+<script>
+  window.addEventListener('load', function () {
+    setTimeout(function () { window.print(); }, 150);
+  });
+<\/script>
+</body>
+</html>`;
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+  } catch (error) {
+    try { printWindow.close(); } catch (_) {}
+    toast(`Print report could not be prepared: ${friendlyError(error)}`, 'error');
+  }
 }
 
 async function loadNonFefoCompliance(force = false) {
