@@ -1119,6 +1119,7 @@ function pendingGroups() {
         receipt_id: row.receipt_id,
         receipt_no: row.receipt_no,
         receipt_type: row.receipt_type,
+        source_name: (row.source_name || '').trim(),
         document_type: row.document_type,
         document_number: row.document_number,
         intended_customer_name: row.intended_customer_name,
@@ -1142,7 +1143,7 @@ function renderPending() {
 
   select.innerHTML = groups.length
     ? '<option value="">Select pending receipt</option>' + groups.map((group) =>
-      `<option value="${escapeHtml(group.receipt_id)}">${escapeHtml(group.receipt_no)} · ${escapeHtml(group.receipt_type === 'BACKLOAD_RETURN' ? 'Backload' : 'Regular')} · ${group.rows.length} pending line(s)</option>`
+      `<option value="${escapeHtml(group.receipt_id)}">${escapeHtml(group.receipt_no)} · ${escapeHtml(group.receipt_type === 'BACKLOAD_RETURN' ? 'Backload' : 'Regular')}${group.source_name ? ` · ${escapeHtml(group.source_name)}` : ''} · ${group.rows.length} pending line(s)</option>`
     ).join('')
     : '<option value="">No pending receipts</option>';
 
