@@ -459,6 +459,7 @@ function installUi() {
               <option value="PUTAWAY_COMPLETE">Put-away Complete</option>
             </select>
           </label>
+          <label>Source / Supplier search<input id="rcv-report-source" type="search" autocomplete="off" placeholder="Search source or supplier" /></label>
           <label>Document search<input id="rcv-report-document" autocomplete="off" placeholder="Type or number" /></label>
           <label>Customer search<input id="rcv-report-customer" autocomplete="off" /></label>
           <label>SKU / barcode search<input id="rcv-report-sku" autocomplete="off" /></label>
@@ -1640,10 +1641,12 @@ function reportArgs() {
 async function loadReport() {
   if (!state.session || !$('rcv-report-table')) return;
 
-  const { data, error } = await supabase.rpc(
-    'get_inbound_receiving_report_v1_2',
-    reportArgs()
-  );
+  const sourceSearch = $('rcv-report-source')?.value.trim() || '';
+  let query = supabase.rpc('get_inbound_receiving_report_v1_2', reportArgs());
+  // Apply the supplier filter on the existing table-returning report RPC server-side,
+  // before the API row limit, so it combines with all existing report filters.
+  if (sourceSearch) query = query.ilike('source_name', `%${sourceSearch}%`);
+  const { data, error } = await query;
 
   if (error) throw error;
   state.reportRows = data || [];
@@ -1715,7 +1718,7 @@ function resetReportFilters() {
   ['rcv-report-type', 'rcv-report-status', 'rcv-report-putaway-status', 'rcv-report-user']
     .forEach((id) => { if ($(id)) $(id).value = ''; });
 
-  ['rcv-report-document', 'rcv-report-customer', 'rcv-report-sku', 'rcv-report-container',
+  ['rcv-report-source', 'rcv-report-document', 'rcv-report-customer', 'rcv-report-sku', 'rcv-report-container',
    'rcv-report-received-from', 'rcv-report-received-to', 'rcv-report-rack']
     .forEach((id) => { if ($(id)) $(id).value = ''; });
 
@@ -1738,6 +1741,7 @@ function reportPrintFilterItems() {
   addSelect('rcv-report-type', 'Type');
   addSelect('rcv-report-status', 'Receipt status');
   addSelect('rcv-report-putaway-status', 'Put-away status');
+  addText('rcv-report-source', 'Source / Supplier');
   addText('rcv-report-document', 'Document');
   addText('rcv-report-customer', 'Customer');
   addText('rcv-report-sku', 'SKU / barcode');
