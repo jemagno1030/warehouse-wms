@@ -1052,6 +1052,7 @@ function setupStaticEvents() {
   });
   $('stock-card-load-btn').addEventListener('click', () => loadStockCard(true));
   $('stock-card-clear-btn').addEventListener('click', clearStockCard);
+  $('stock-card-print-btn').addEventListener('click', printStockCard);
   $('stock-card-uom').addEventListener('change', renderStockCard);
   $('stock-card-movement').addEventListener('change', renderStockCard);
 
@@ -9920,6 +9921,105 @@ function renderStockCard() {
       </tr>`;
     }).join('')}</tbody>
   </table>` : emptyState('No retained movements match the selected Stock Card filters.');
+}
+
+function printStockCard() {
+  const meta = state.stockCardMeta;
+  if ($('stock-card-load-btn')?.disabled) {
+    return toast('Wait for the Stock Card to finish loading before printing.', 'warning');
+  }
+  if (!meta?.sku) return toast('Load a SKU Balance Stock Card before printing.', 'error');
+
+  // Print only the loaded report. Date/rack/SKU changes require Load stock card,
+  // while UOM and movement filters have already been applied by renderStockCard.
+  const filters = meta.filters || {};
+  if ($('stock-card-sku').value !== String(meta.sku.sku_id)
+      || ($('stock-card-from').value || '') !== (filters.from_date || '')
+      || ($('stock-card-to').value || '') !== (filters.to_date || '')
+      || normalizeLocation($('stock-card-rack').value) !== (filters.rack_code || '')) {
+    return toast('Load the Stock Card with the current SKU, date and rack filters before printing.', 'warning');
+  }
+
+  const uom = $('stock-card-uom');
+  const movement = $('stock-card-movement');
+  const filterItems = [
+    ['Date from', filters.from_date ? fmtDate(filters.from_date) : 'All retained dates'],
+    ['Date to', filters.to_date ? fmtDate(filters.to_date) : 'All retained dates'],
+    ['Rack', filters.rack_code || 'All locations'],
+    ['Display UOM', uom.selectedOptions[0]?.textContent || 'All stock units'],
+    ['Movement', movement.selectedOptions[0]?.textContent || 'All movements']
+  ];
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    return toast('Print report could not open. Allow pop-ups for this WMS site and try again.', 'error');
+  }
+
+  try {
+    // Reuse the exact rendered ledger and reconciliation, including all visible
+    // rows in their current order. No additional database calls or writes.
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SKU Balance Stock Card - ${escapeHtml(meta.sku.sku_name || 'SKU')}</title>
+<style>
+  @page { size: Letter landscape; margin: 9mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; line-height: 1.25; }
+  h1 { margin: 0 0 2mm; font-size: 15pt; }
+  h2 { margin: 0 0 2mm; font-size: 11pt; }
+  .meta { display: flex; justify-content: space-between; gap: 4mm; margin-bottom: 3mm; }
+  .report-overview { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-bottom: 2mm; break-inside: avoid; }
+  .report-panel { border: 1px solid #999; padding: 2mm; overflow-wrap: anywhere; }
+  .report-filters { display: flex; flex-wrap: wrap; gap: 1mm 4mm; margin: 0 0 2mm; }
+  .report-filters span { overflow-wrap: anywhere; }
+  .retention-note, .footer-note { font-size: 8pt; margin: 2mm 0; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th, td { border: 1px solid #777; padding: 1.3mm 1mm; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+  th { background: #eee; text-align: left; font-size: 8pt; }
+  th:nth-child(1) { width: 10%; }
+  th:nth-child(2) { width: 10%; }
+  th:nth-child(3) { width: 10%; }
+  th:nth-child(4) { width: 8%; }
+  th:nth-child(5) { width: 10%; }
+  th:nth-child(6) { width: 5%; }
+  th:nth-child(7), th:nth-child(8), th:nth-child(9) { width: 5%; }
+  th:nth-child(10), th:nth-child(11) { width: 7%; }
+  th:nth-child(12) { width: 18%; }
+  td:nth-child(n+7):nth-child(-n+10) { text-align: right; }
+  small { font-size: 7.5pt; }
+  .empty-state { padding: 4mm; border: 1px solid #999; }
+  @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+  <h1>IFTC Warehouse Locator System (JPM)</h1>
+  <h2>SKU Balance Stock Card</h2>
+  <div class="meta"><span>Generated: ${escapeHtml(new Date().toLocaleString())}</span><span>${escapeHtml($('stock-card-count').textContent)}</span></div>
+  <div class="report-overview">
+    <div class="report-panel">${$('stock-card-selected-info').innerHTML}</div>
+    <div class="report-panel">${$('stock-card-balance-summary').innerHTML}</div>
+  </div>
+  <div class="report-filters">${filterItems.map(([label, value]) => `<span><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</span>`).join('')}</div>
+  <p class="retention-note">${escapeHtml($('stock-card-retention-note').textContent)}</p>
+  ${$('stock-card-table').innerHTML}
+  <p class="footer-note">Read-only report. Display UOM and movement filters hide or show ledger rows only; running balances include all retained stock-changing movements in the loaded SKU/date/rack scope.</p>
+<script>
+  window.addEventListener('load', function () {
+    setTimeout(function () { window.print(); }, 150);
+  });
+<\/script>
+</body>
+</html>`;
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+  } catch (error) {
+    try { printWindow.close(); } catch (_) {}
+    toast(`Print report could not be prepared: ${friendlyError(error)}`, 'error');
+  }
 }
 
 async function loadSkuHealth(force = false) {
