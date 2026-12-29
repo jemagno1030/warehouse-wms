@@ -1101,7 +1101,10 @@
               <h3>SKU Balance Stock Card</h3>
               <p>Read-only SKU movement ledger with current balance reconciliation and rack movement history.</p>
             </div>
-            <button class="secondary export-btn" data-export="stockcard">Export CSV</button>
+            <div class="button-cluster">
+              <button id="stock-card-print-btn" type="button" class="secondary">Print / Save PDF</button>
+              <button class="secondary export-btn" data-export="stockcard">Export CSV</button>
+            </div>
           </div>
 
           <div class="info-box">
@@ -1997,7 +2000,7 @@
   </script>
 
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261228-live-expiry-alert-search-priority-v1"></script>
+  <script type="module" src="app.js?v=20261229-live-stock-card-print-v1"></script>
   <script type="module" src="receiving-v1.js?v=20261229-live-receiving-trucking-label-v1"></script>
 </body>
 </html>
