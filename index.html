@@ -580,6 +580,17 @@
 
     .history-tab-panel.hidden { display: none !important; }
 
+    #history-transaction-filters {
+      grid-template-columns: minmax(0,1fr) minmax(0,180px) minmax(0,220px);
+    }
+    @media (max-width: 1040px) {
+      #history-transaction-filters { grid-template-columns: minmax(0,1fr) minmax(0,220px); }
+      #history-transaction-filters .scan-field { grid-column: 1 / -1; }
+    }
+    @media (max-width: 780px) {
+      #history-transaction-filters { grid-template-columns: minmax(0,1fr); }
+    }
+
     @media (max-width: 780px) {
       #history-tab-nav {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1406,8 +1417,8 @@
 
           <div id="history-transaction-panel" class="history-tab-panel" role="tabpanel" aria-labelledby="history-tab-transactions">
             <div class="card-head"><div><h3>Transaction history</h3><p>Every movement, FEFO override, edit, system-control action, and saved Put-away / Transfer / Stock Adjustment remarks</p></div><button class="secondary export-btn" data-export="history">Export CSV</button></div>
-            <div class="filters grid"><div class="scan-field"><input id="history-search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search transaction, user, SO, SKU, rack, remarks..." /><button type="button" id="history-exact-rack" class="secondary" aria-pressed="false" title="Exact rack location: when ON, Transaction Search matches only the exact rack code typed in the search field.">Exact rack</button></div><select id="history-type"><option value="">All actions</option><option>PUTAWAY</option><option>PICK</option><option>TRANSFER</option><option>PICK_CANCEL</option><option>TRANSFER_CANCEL</option><option>ADMIN_PAUSE</option><option>ADMIN_RESUME</option></select></div>
-            <p class="small-note">For an exact rack transaction search, type the rack code (example: F2), then turn <strong>Exact rack</strong> ON. The normal transaction search remains unchanged while it is OFF.</p>
+            <div class="filters grid" id="history-transaction-filters"><div class="scan-field"><input id="history-search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search transaction, user, SO, SKU, rack, remarks..." /><button type="button" id="history-exact-rack" class="secondary" aria-pressed="false" title="Exact rack location: when ON, Transaction Search matches only the exact rack code typed in the search field.">Exact rack</button></div><input id="history-so-search" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="SO number (exact)" aria-label="Exact sales order number search" title="Matches the exact SO number only" /><select id="history-type"><option value="">All actions</option><option>PUTAWAY</option><option>PICK</option><option>TRANSFER</option><option>PICK_CANCEL</option><option>TRANSFER_CANCEL</option><option>ADMIN_PAUSE</option><option>ADMIN_RESUME</option></select></div>
+            <p class="small-note">For an exact rack transaction search, type the rack code (example: F2), then turn <strong>Exact rack</strong> ON. The normal transaction search remains unchanged while it is OFF. The separate <strong>SO number</strong> field matches only the exact SO number and combines with other filters.</p>
             <p id="history-count" class="small-note">Transaction History will load in pages of 250 lines.</p>
             <div id="history-table" class="table-wrap"></div>
             <div class="button-cluster" style="margin:10px 0 0">
@@ -2006,7 +2017,7 @@
   </script>
 
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261229-live-expiry-alert-print-v1"></script>
+  <script type="module" src="app.js?v=20261229-live-history-exact-so-v1"></script>
   <script type="module" src="receiving-v1.js?v=20261229-live-receiving-trucking-label-v1"></script>
 </body>
 </html>
