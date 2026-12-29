@@ -138,6 +138,19 @@ function installStyles() {
     #screen-receiving .rcv-allocation-history{display:grid;gap:4px}
     #screen-receiving .rcv-no-expiry{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:.9rem}
     #screen-receiving .rcv-no-expiry input{width:auto;flex:0 0 auto}
+    /* Receiving Report filter feedback only; leave operational buttons unchanged. */
+    #screen-receiving :is(#rcv-report-refresh,#rcv-report-reset)[aria-busy="true"]{
+      display:inline-flex;align-items:center;justify-content:center;gap:7px;
+      opacity:1;cursor:progress;background:#dceaf5;color:#173f60;border-color:#8fb3d1
+    }
+    #screen-receiving :is(#rcv-report-refresh,#rcv-report-reset)[aria-busy="true"]::after{
+      content:"";width:.8em;height:.8em;border:2px solid currentColor;border-right-color:transparent;
+      border-radius:50%;flex:0 0 auto;animation:rcv-report-filter-spin .7s linear infinite
+    }
+    @keyframes rcv-report-filter-spin{to{transform:rotate(360deg)}}
+    @media(prefers-reduced-motion:reduce){
+      #screen-receiving :is(#rcv-report-refresh,#rcv-report-reset)[aria-busy="true"]::after{animation:none}
+    }
     #screen-receiving .rcv-report-summary{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
     #screen-receiving .rcv-summary-chip{border:1px solid #d7dee7;border-radius:999px;padding:5px 10px;background:#fff;font-size:.85rem}
     #screen-receiving .rcv-warning{color:#8a4b00;font-weight:700}
@@ -518,8 +531,8 @@ function bindEvents() {
   $('rcv-clear-line-selection')?.addEventListener('click', clearPendingLineSelection);
   $('rcv-pending-lines')?.addEventListener('change', handlePendingLineSelectionChange);
   $('rcv-putaway-form')?.addEventListener('submit', submitPutaway);
-  $('rcv-report-refresh')?.addEventListener('click', () => void loadReport().catch((error) => toast(friendlyError(error), 'error')));
-  $('rcv-report-reset')?.addEventListener('click', resetReportFilters);
+  $('rcv-report-refresh')?.addEventListener('click', () => void runReportFilterAction('rcv-report-refresh', 'Applying…', loadReport));
+  $('rcv-report-reset')?.addEventListener('click', () => void runReportFilterAction('rcv-report-reset', 'Resetting…', resetReportFilters));
   $('rcv-report-export')?.addEventListener('click', exportReport);
   $('rcv-report-print')?.addEventListener('click', () => void printReceivingReport());
   $('rcv-report-table')?.addEventListener('click', (event) => {
@@ -1714,6 +1727,29 @@ function renderReport() {
   ${rows.length > displayRows.length ? `<div class="small-note">Showing first ${displayRows.length} of ${rows.length} rows. CSV export includes all filtered rows.</div>` : ''}`;
 }
 
+async function runReportFilterAction(buttonId, busyText, action) {
+  const button = $(buttonId);
+  const other = $(buttonId === 'rcv-report-refresh' ? 'rcv-report-reset' : 'rcv-report-refresh');
+  if (!button || button.disabled) return;
+  const otherWasDisabled = Boolean(other?.disabled);
+
+  setBusy(button, true, busyText);
+  button.setAttribute('aria-busy', 'true');
+  if (other) other.disabled = true;
+  // Keep feedback visible even for cached or very fast reports; rendering is not delayed.
+  const minFeedback = new Promise((resolve) => setTimeout(resolve, 300));
+  try {
+    await action();
+  } catch (error) {
+    toast(friendlyError(error), 'error');
+  } finally {
+    await minFeedback;
+    setBusy(button, false);
+    button.removeAttribute('aria-busy');
+    if (other) other.disabled = otherWasDisabled;
+  }
+}
+
 function resetReportFilters() {
   ['rcv-report-type', 'rcv-report-status', 'rcv-report-putaway-status', 'rcv-report-user']
     .forEach((id) => { if ($(id)) $(id).value = ''; });
@@ -1722,7 +1758,7 @@ function resetReportFilters() {
    'rcv-report-received-from', 'rcv-report-received-to', 'rcv-report-rack']
     .forEach((id) => { if ($(id)) $(id).value = ''; });
 
-  void loadReport().catch((error) => toast(friendlyError(error), 'error'));
+  return loadReport();
 }
 
 function reportPrintFilterItems() {
