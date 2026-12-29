@@ -1268,7 +1268,13 @@
 
       <section id="screen-expiry" class="screen">
         <article class="card">
-          <div class="card-head"><div><h3>Expiry alerts</h3><p>Expired items and items expiring within six months</p></div><button class="secondary export-btn" data-export="expiry">Export CSV</button></div>
+          <div class="card-head">
+            <div><h3>Expiry alerts</h3><p>Expired items and items expiring within six months</p></div>
+            <div class="button-cluster">
+              <button id="expiry-alert-print-btn" type="button" class="secondary">Print / Save PDF</button>
+              <button class="secondary export-btn" data-export="expiry">Export CSV</button>
+            </div>
+          </div>
           <div class="filters">
             <input id="expiry-alert-search" type="search" aria-label="Search expiry alerts by SKU name or container number" placeholder="Search by SKU name or container number..." autocomplete="off" />
           </div>
@@ -2000,7 +2006,7 @@
   </script>
 
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261229-live-stock-card-print-v1"></script>
+  <script type="module" src="app.js?v=20261229-live-expiry-alert-print-v1"></script>
   <script type="module" src="receiving-v1.js?v=20261229-live-receiving-trucking-label-v1"></script>
 </body>
 </html>
