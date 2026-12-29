@@ -329,7 +329,7 @@ function installUi() {
                   <option value="BACKLOAD_RETURN">Backload Return</option>
                 </select>
               </label>
-              <label>Source / Supplier
+              <label>Source / Supplier / Trucking
                 <input id="rcv-source" maxlength="200" autocomplete="off" placeholder="Supplier, source, truck, or return origin" />
               </label>
             </div>
